@@ -1,0 +1,1 @@
+import Layout from "../components/Layout"; export default function Homes(){return <Layout><h1>Homes</h1><p className="text-muted-custom">Home management will be connected to the database next.</p></Layout>}

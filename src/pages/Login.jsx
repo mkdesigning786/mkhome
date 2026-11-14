@@ -1,0 +1,8 @@
+import { useState } from "react";
+import { useNavigate } from "react-router-dom";
+import { apiRequest } from "../api/api";
+export default function Login(){
+ const navigate=useNavigate(), [email,setEmail]=useState(""), [password,setPassword]=useState(""), [message,setMessage]=useState(""), [loading,setLoading]=useState(false);
+ async function submit(e){e.preventDefault();setMessage("");setLoading(true);try{const d=await apiRequest("/auth/login.php",{method:"POST",body:JSON.stringify({email,password})});if(d.success)navigate("/");}catch(err){setMessage(err.message)}finally{setLoading(false)}}
+ return <div className="login-page"><div className="login-card"><div className="brand"><div className="brand-icon"><i className="bi bi-house-gear-fill"></i></div><div><h2>MK DESIGNING</h2><span>SMART HOME PLATFORM</span></div></div><h3>Welcome Back</h3><p className="text-muted-custom">Sign in to manage your smart homes.</p>{message&&<div className="alert alert-danger">{message}</div>}<form onSubmit={submit}><div className="mb-3"><label>Email Address</label><div className="input-group"><span className="input-group-text"><i className="bi bi-envelope"></i></span><input type="email" className="form-control" value={email} onChange={e=>setEmail(e.target.value)} required /></div></div><div className="mb-4"><label>Password</label><div className="input-group"><span className="input-group-text"><i className="bi bi-lock"></i></span><input type="password" className="form-control" value={password} onChange={e=>setPassword(e.target.value)} required /></div></div><button className="btn btn-primary w-100 login-button" disabled={loading}>{loading?"Signing In...":"Sign In"} {!loading&&<i className="bi bi-arrow-right ms-2"></i>}</button></form></div></div>;
+}

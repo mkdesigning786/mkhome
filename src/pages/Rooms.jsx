@@ -1,0 +1,1 @@
+import Layout from "../components/Layout"; export default function Rooms(){return <Layout><h1>Rooms</h1><p className="text-muted-custom">Room management will be available here.</p></Layout>}
