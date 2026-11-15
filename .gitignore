@@ -1,5 +1,6 @@
 node_modules/
 dist/
+iot_api/app/Config/database.php
 
 .env
 .env.*
