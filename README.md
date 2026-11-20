@@ -6,7 +6,7 @@ mkhomservice-full/
 ├── app/
 │   ├── Config/database.example.php   copy to database.php and add your DB credentials
 │   └── Helpers/            auth, cors, response
-├── index.php               landing page for the domain
+├── index.php               redirects the domain root to /ui/
 ├── ui/                     React + Vite dashboard (source)
 │   ├── src/
 │   ├── public/.htaccess    SPA fallback for /ui/ deep links
@@ -47,7 +47,7 @@ npm run build           # writes ./ui-dist
    **Do not overwrite your live `app/Config/database.php`.** This project ships only
    `database.example.php` so credentials are never copied around. For a fresh install,
    copy it to `database.php` and fill in the values.
-3. Open `https://iot.mkdesigning.in/ui/`.
+3. Open `https://iot.mkdesigning.in/`; it redirects to the dashboard at `/ui/`.
 
 ## Known server issues to fix
 
