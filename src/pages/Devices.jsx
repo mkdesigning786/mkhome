@@ -1,1 +1,0 @@
-import Layout from "../components/Layout"; export default function Devices(){return <Layout><h1>Devices</h1><p className="text-muted-custom">Your ESP8266 controllers will appear here.</p></Layout>}

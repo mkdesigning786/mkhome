@@ -1,1 +1,0 @@
-[14-Nov-2026 18:30:47 UTC] Create home API error: SQLSTATE[23000]: Integrity constraint violation: 1452 Cannot add or update a child row: a foreign key constraint fails (`mkdesig1_mk_iot`.`homes`, CONSTRAINT `fk_homes_created_by` FOREIGN KEY (`created_by`) REFERENCES `users` (`id`))

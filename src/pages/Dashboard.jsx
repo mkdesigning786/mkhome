@@ -1,7 +1,0 @@
-import Layout from "../components/Layout";
-export default function Dashboard(){
- const stats=[["Total Homes","0","bi-house-fill","Managed homes"],["Connected Devices","0","bi-cpu-fill","ESP controllers"],["Online Devices","0","bi-wifi","Currently connected"],["Total Rooms","0","bi-door-open-fill","Configured rooms"]];
- return <Layout><section className="hero-section"><div><span className="hero-tag"><i className="bi bi-lightning-charge-fill"></i> MK DESIGNING IOT</span><h1>Your home, powered by great design.</h1><p>Manage homes, rooms, devices and smart connections from one secure platform.</p></div><button className="btn btn-outline-light"><i className="bi bi-plus-circle me-2"></i>Add Home</button></section>
- <section className="stats-grid">{stats.map(s=><div className="stat-card" key={s[0]}><div className="stat-icon"><i className={`bi ${s[2]}`}></i></div><div><p>{s[0]}</p><h2>{s[1]}</h2><span>{s[3]}</span></div></div>)}</section>
- <section className="dashboard-panel"><div className="panel-header"><div><h3>Welcome to your IoT Platform</h3><p>Start by creating your first home, then add rooms and pair your ESP8266 controllers.</p></div><i className="bi bi-house-check-fill panel-icon"></i></div><div className="setup-steps">{[["1","Create a Home","Add your first smart home."],["2","Add Rooms","Configure rooms for the home."],["3","Connect Devices","Pair your ESP8266 controller."]].map(x=><div className="setup-step" key={x[0]}><span>{x[0]}</span><div><strong>{x[1]}</strong><p>{x[2]}</p></div></div>)}</div></section></Layout>;
-}

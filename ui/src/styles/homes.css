@@ -1,0 +1,6 @@
+/* Home cards (Homes + Dashboard) */
+.mk-home-card { display: flex; align-items: center; gap: 14px; height: 100%; padding: 18px; background: rgba(15, 26, 56, 0.78); border: 1px solid var(--mk-border); border-radius: var(--mk-radius); color: var(--mk-text); text-decoration: none; transition: transform 0.2s, border-color 0.2s, box-shadow 0.2s; }
+.mk-home-card:hover { transform: translateY(-3px); border-color: rgba(34, 211, 238, 0.5); box-shadow: 0 12px 34px rgba(59, 130, 246, 0.14); color: var(--mk-text); }
+.mk-home-card.flex-column { gap: 12px; }
+.mk-home-icon { width: 46px; height: 46px; border-radius: 14px; display: grid; place-items: center; font-size: 1.3rem; color: #04101f; background: var(--mk-grad); flex-shrink: 0; }
+.mk-home-link > .bi-chevron-right { color: var(--mk-muted); }
