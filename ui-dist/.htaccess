@@ -1,7 +1,6 @@
-# Single-page app fallback for /ui/ deep links such as /ui/homes/HOME-73651E21
+# SPA fallback for root-level routes such as /homes/HOME-73651E21
 RewriteEngine On
-RewriteBase /ui/
 RewriteRule ^index\.html$ - [L]
 RewriteCond %{REQUEST_FILENAME} !-f
 RewriteCond %{REQUEST_FILENAME} !-d
-RewriteRule . /ui/index.html [L]
+RewriteRule . /index.php [L]

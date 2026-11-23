@@ -46,8 +46,21 @@ try {
 
     $deviceId = (int)$device['id'];
 
-    $db->prepare("UPDATE devices SET last_seen_at = NOW() WHERE id = :id")
-       ->execute([':id' => $deviceId]);
+    $powerState = strtolower(trim((string)($input['power_state'] ?? '')));
+
+    if (in_array($powerState, ['on', 'off'], true)) {
+        $db->prepare(
+            "UPDATE devices
+             SET last_seen_at = NOW(), power_state = :power_state
+             WHERE id = :id"
+        )->execute([
+            ':power_state' => $powerState,
+            ':id' => $deviceId
+        ]);
+    } else {
+        $db->prepare("UPDATE devices SET last_seen_at = NOW() WHERE id = :id")
+           ->execute([':id' => $deviceId]);
+    }
 
     $pending = $db->prepare(
         "SELECT id, public_id, command

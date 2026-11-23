@@ -6,7 +6,7 @@ mkhomservice-full/
 ├── app/
 │   ├── Config/database.example.php   copy to database.php and add your DB credentials
 │   └── Helpers/            auth, cors, response
-├── index.php               redirects the domain root to /ui/
+├── index.php               serves the production dashboard at the domain root
 ├── ui/                     React + Vite dashboard (source)
 │   ├── src/
 │   ├── public/.htaccess    SPA fallback for /ui/ deep links
@@ -19,12 +19,12 @@ On the server the layout is:
 
 ```
 public_html/iot/
-├── api/  app/  index.php   (from this project)
-└── ui/                     (contents of ui-dist/)
+├── api/  app/  index.php
+└── index.html assets/ .htaccess  (contents of ui-dist/)
 ```
 
-The UI at `https://iot.mkdesigning.in/ui/` and the API at `https://iot.mkdesigning.in/api/v1`
-share one domain, so the production build calls the API with a relative path and needs no CORS.
+The dashboard at `https://iot.mkdesigning.in/` and the API at `https://iot.mkdesigning.in/api/v1`
+share one domain. Production builds serve the UI at `/`; Vite development remains under `/ui/`.
 
 ## Local development (UI)
 
@@ -39,15 +39,15 @@ In development the UI calls the live API (`ui/.env`). `app/Helpers/cors.php` alr
 ## Production build and deploy
 
 ```bash
-npm run build           # writes ./ui-dist
+npm run build           # writes ./ui-dist with root-relative production URLs
 ```
 
-1. Upload the contents of `ui-dist/` to `public_html/iot/ui/` (keep the `.htaccess`).
+1. Upload the contents of `ui-dist/` to `public_html/iot/` (including `.htaccess`; merge its SPA rewrite rules with existing host rules if needed).
 2. Upload `api/`, `app/` and `index.php` to `public_html/iot/`.
    **Do not overwrite your live `app/Config/database.php`.** This project ships only
    `database.example.php` so credentials are never copied around. For a fresh install,
    copy it to `database.php` and fill in the values.
-3. Open `https://iot.mkdesigning.in/`; it redirects to the dashboard at `/ui/`.
+3. Open `https://iot.mkdesigning.in/`.
 
 ## Known server issues to fix
 
@@ -64,7 +64,7 @@ npm run build           # writes ./ui-dist
 
 ## Device control and device responses
 
-New user screen: `/ui/homes/HOME-XXXX/control` (buttons: "Control" on each home card and
+New user screen: `/homes/HOME-XXXX/control` (buttons: "Control" on each home card and
 "Device control" on the Home Details page).
 
 - Cards grouped by room with an on/off switch, online/offline badge, and the device's last response.

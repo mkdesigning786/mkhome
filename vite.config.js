@@ -1,9 +1,9 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 
-// The UI is served from /ui/ on the same domain as the PHP API (/api/v1).
-export default defineConfig({
-  base: '/ui/',
+// Keep Vite development under /ui/, while production is served from the domain root.
+export default defineConfig(({ command }) => ({
+  base: command === 'build' ? '/' : '/ui/',
   plugins: [react()],
   server: {
     port: 5173,
@@ -16,4 +16,4 @@ export default defineConfig({
     },
   },
   build: { outDir: '../ui-dist', emptyOutDir: true },
-});
+}));
