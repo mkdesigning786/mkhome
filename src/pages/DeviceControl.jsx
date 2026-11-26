@@ -20,12 +20,20 @@ const TYPE_ICONS = {
 const POLL_IDLE_MS = 5000;
 const POLL_PENDING_MS = 1500;
 
+// tone maps to the .mk-act-* colour classes.
 const STATUS_META = {
-  success: { icon: 'bi-check-circle-fill', label: 'Success' },
-  failed: { icon: 'bi-x-circle-fill', label: 'Failed' },
-  timeout: { icon: 'bi-hourglass-bottom', label: 'No response' },
-  pending: { icon: 'bi-arrow-repeat', label: 'Waiting' },
+  executed: { icon: 'bi-check-circle-fill', label: 'Executed', tone: 'success' },
+  success: { icon: 'bi-check-circle-fill', label: 'Executed', tone: 'success' },
+  failed: { icon: 'bi-x-circle-fill', label: 'Failed', tone: 'failed' },
+  expired: { icon: 'bi-hourglass-bottom', label: 'Expired', tone: 'timeout' },
+  timeout: { icon: 'bi-hourglass-bottom', label: 'No response', tone: 'timeout' },
+  delivered: { icon: 'bi-arrow-repeat', label: 'Delivered', tone: 'pending' },
+  pending: { icon: 'bi-arrow-repeat', label: 'Waiting', tone: 'pending' },
 };
+const OPEN_STATUSES = ['pending', 'delivered'];
+
+const stateLabel = (s) => (s === 'on' ? 'On' : s === 'off' ? 'Off' : 'Unknown');
+const sendKey = (deviceId, channel) => `${deviceId}:${channel}`;
 
 // Ages arrive from the server in seconds (avoids client/server clock and timezone mismatch).
 function formatAge(seconds) {
@@ -42,12 +50,12 @@ export default function DeviceControl() {
   const { homePublicId } = useParams();
   const toast = useToast();
 
-  const [state, setState] = useState(null); // { home, loggedInRole, permissions, devices, recentCommands }
+  const [state, setState] = useState(null); // { home, loggedInRole, permissions, summary, devices, recentCommands }
   const [fetchedAt, setFetchedAt] = useState(Date.now());
   const [now, setNow] = useState(Date.now());
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  const [sending, setSending] = useState({}); // devicePublicId -> true while the command request is in flight
+  const [sending, setSending] = useState({}); // "devicePublicId:channel" -> true while the command request is in flight
   const inflight = useRef(null);
 
   /** Loads the whole screen (devices, last responses, recent commands) in ONE request. */
@@ -81,7 +89,13 @@ export default function DeviceControl() {
   }, [load]);
 
   const devices = state?.devices || [];
-  const hasPending = devices.some((d) => d.pending_commands > 0);
+  const recentCommands = state?.recentCommands || [];
+  const openCommands = recentCommands.filter((c) => OPEN_STATUSES.includes(c.status));
+  const hasPending = devices.some((d) => d.pending_commands > 0) || openCommands.length > 0;
+  const isChannelPending = (d, ch) =>
+    !!sending[sendKey(d.public_id, ch.channel_number)] ||
+    openCommands.some((c) => c.device_public_id === d.public_id && Number(c.channel_number) === Number(ch.channel_number)) ||
+    (d.pending_commands > 0 && d.channels.length <= 1);
   const loaded = state !== null;
 
   // Auto-refresh: fast while waiting for a device, slow otherwise, paused in background tabs.
@@ -109,19 +123,21 @@ export default function DeviceControl() {
 
   const canControl = !!state?.permissions?.can_control;
 
-  const toggle = async (device) => {
-    const command = device.power_state === 'on' ? 'off' : 'on';
-    setSending((s) => ({ ...s, [device.public_id]: true }));
+  const toggle = async (device, channel) => {
+    const action = channel.state === 'on' ? 'off' : 'on';
+    const key = sendKey(device.public_id, channel.channel_number);
+    const target = device.channels.length > 1 ? `${device.name} · ${channel.channel_name}` : device.name;
+    setSending((s) => ({ ...s, [key]: true }));
     try {
-      await sendDeviceCommand(homePublicId, device.public_id, command);
-      toast.success(`Sent "${command}" to ${device.name}`);
+      await sendDeviceCommand(homePublicId, device.public_id, action, channel.channel_number);
+      toast.success(`Sent "${action}" to ${target}`);
       await load({ force: true });
     } catch (err) {
       toast.error(err.message);
     } finally {
       setSending((s) => {
         const next = { ...s };
-        delete next[device.public_id];
+        delete next[key];
         return next;
       });
     }
@@ -148,8 +164,8 @@ export default function DeviceControl() {
     group.devices.push(d);
   });
 
-  const onlineCount = devices.filter((d) => d.is_online).length;
-  const onCount = devices.filter((d) => d.power_state === 'on').length;
+  const { summary } = state;
+  const channelsOn = devices.reduce((n, d) => n + d.channels.filter((ch) => ch.state === 'on').length, 0);
 
   return (
     <div>
@@ -158,7 +174,8 @@ export default function DeviceControl() {
           <Link to={`/homes/${homePublicId}`} className="mk-back"><i className="bi bi-arrow-left" /> Home details</Link>
           <h2 className="mb-1">Device control</h2>
           <span className="text-secondary">{state.home?.name}</span>{' '}
-          <code>{homePublicId}</code>
+          <code>{state.home?.public_id || homePublicId}</code>
+          {state.loggedInRole && <span className="mk-role-badge ms-2">{state.loggedInRole}</span>}
         </div>
         <div className="d-flex align-items-center gap-3">
           <span className="mk-updated d-none d-sm-inline">
@@ -180,11 +197,12 @@ export default function DeviceControl() {
 
       <div className="row g-3 mb-4">
         {[
-          ['bi-motherboard', devices.length, 'Devices'],
-          ['bi-wifi', onlineCount, 'Online'],
-          ['bi-power', onCount, 'Switched on'],
+          ['bi-motherboard', summary.totalDevices, 'Devices'],
+          ['bi-wifi', summary.onlineDevices, 'Online'],
+          ['bi-wifi-off', summary.offlineDevices, 'Offline'],
+          ['bi-power', `${channelsOn}/${summary.totalChannels}`, 'Channels on'],
         ].map(([icon, n, label]) => (
-          <div className="col-4" key={label}>
+          <div className="col-6 col-md-3" key={label}>
             <div className="mk-stat"><i className={`bi ${icon}`} /><div><strong>{n}</strong><span>{label}</span></div></div>
           </div>
         ))}
@@ -204,9 +222,10 @@ export default function DeviceControl() {
                 <h6 className="mk-room-title"><i className="bi bi-door-open" /> {room.name}</h6>
                 <div className="row g-3">
                   {room.devices.map((d) => {
-                    const on = d.power_state === 'on';
-                    const pending = d.pending_commands > 0 || !!sending[d.public_id];
+                    const on = d.device_state === 'on';
                     const responseAge = age(d.last_response_age_seconds);
+                    const neverConnected = !d.last_seen_at && d.connection_state === 'unknown';
+                    const single = d.channels.length === 1;
                     return (
                       <div className="col-md-6" key={d.public_id}>
                         <div className={`mk-device ${on ? 'on' : ''} ${d.is_online ? '' : 'offline'}`}>
@@ -214,30 +233,57 @@ export default function DeviceControl() {
                             <div className="mk-device-icon"><i className={`bi ${TYPE_ICONS[d.device_type] || TYPE_ICONS.other}`} /></div>
                             <div className="min-w-0 flex-grow-1">
                               <h6 className="mb-0 text-truncate">{d.name}</h6>
-                              <span className="mk-device-type">{String(d.device_type || 'device').replace('_', ' ')}</span>
-                            </div>
-                            <span className={`mk-conn ${d.is_online ? 'on' : ''}`}>{d.is_online ? 'Online' : 'Offline'}</span>
-                          </div>
-
-                          <div className="mk-device-power">
-                            <div>
-                              <strong>{d.power_state === 'unknown' ? 'Unknown' : on ? 'On' : 'Off'}</strong>
-                              <span className="mk-device-sub">
-                                {pending ? (<><span className="spinner-border spinner-border-sm me-1" />Waiting for device…</>) : 'Ready'}
+                              <span className="mk-device-type">
+                                {String(d.device_type || 'device').replace('_', ' ')}
+                                {d.firmware_version ? ` · v${d.firmware_version}` : ''}
                               </span>
                             </div>
-                            <button
-                              type="button"
-                              role="switch"
-                              aria-checked={on}
-                              aria-label={`Turn ${d.name} ${on ? 'off' : 'on'}`}
-                              className={`mk-switch ${on ? 'on' : ''}`}
-                              disabled={!canControl || pending}
-                              onClick={() => toggle(d)}
+                            <span
+                              className={`mk-conn ${d.is_online ? 'on' : ''}`}
+                              title={d.last_seen_at ? `Last seen ${d.last_seen_at}` : 'Never connected'}
                             >
-                              <span />
-                            </button>
+                              {d.is_online ? 'Online' : neverConnected ? 'Never connected' : 'Offline'}
+                            </span>
                           </div>
+
+                          {d.channels.length === 0 ? (
+                            <p className="mk-device-sub mb-0">No channels configured</p>
+                          ) : (
+                            d.channels.map((ch) => {
+                              const chOn = ch.state === 'on';
+                              const pending = isChannelPending(d, ch);
+                              const label = single ? d.name : ch.channel_name || `Channel ${ch.channel_number}`;
+                              return (
+                                <div className={`mk-device-power ${single ? '' : 'mk-channel'}`} key={ch.channel_number}>
+                                  <div className="min-w-0">
+                                    {single ? (
+                                      <strong>{stateLabel(ch.state)}</strong>
+                                    ) : (
+                                      <div className="mk-channel-name text-truncate">
+                                        {label} <span className={`mk-channel-state ${ch.state}`}>{stateLabel(ch.state)}</span>
+                                      </div>
+                                    )}
+                                    <span className="mk-device-sub">
+                                      {pending
+                                        ? (<><span className="spinner-border spinner-border-sm me-1" />Waiting for device…</>)
+                                        : <>CH{ch.channel_number}{ch.gpio_pin ? ` · ${ch.gpio_pin}` : ''}{single && ch.channel_name ? ` · ${ch.channel_name}` : ''}</>}
+                                    </span>
+                                  </div>
+                                  <button
+                                    type="button"
+                                    role="switch"
+                                    aria-checked={chOn}
+                                    aria-label={`Turn ${label} ${chOn ? 'off' : 'on'}`}
+                                    className={`mk-switch ${chOn ? 'on' : ''}`}
+                                    disabled={!canControl || pending}
+                                    onClick={() => toggle(d, ch)}
+                                  >
+                                    <span />
+                                  </button>
+                                </div>
+                              );
+                            })
+                          )}
 
                           <div className="mk-device-response">
                             <i className="bi bi-reply-fill" />
@@ -257,17 +303,20 @@ export default function DeviceControl() {
           <div className="col-xl-4">
             <div className="mk-panel">
               <h6 className="mk-panel-title">Recent device responses</h6>
-              {state.recentCommands.length === 0 ? (
+              {recentCommands.length === 0 ? (
                 <p className="text-secondary mb-0">No commands sent yet.</p>
               ) : (
                 <ul className="mk-activity">
-                  {state.recentCommands.map((c) => {
+                  {recentCommands.map((c) => {
                     const meta = STATUS_META[c.status] || STATUS_META.pending;
+                    const showChannel = c.channel_name && c.channel_name.toLowerCase() !== String(c.device_name).toLowerCase();
                     return (
-                      <li key={c.public_id}>
-                        <i className={`bi ${meta.icon} mk-act-${c.status}`} />
+                      <li key={c.command_uuid}>
+                        <i className={`bi ${meta.icon} mk-act-${meta.tone}`} />
                         <div className="min-w-0">
-                          <div className="mk-act-title">{c.device_name} → <strong>{c.command}</strong></div>
+                          <div className="mk-act-title">
+                            {c.device_name}{showChannel ? ` · ${c.channel_name}` : ''} → <strong>{c.action}</strong>
+                          </div>
                           <div className="mk-act-sub">
                             {meta.label}{c.response_message ? ` · ${c.response_message}` : ''}
                           </div>

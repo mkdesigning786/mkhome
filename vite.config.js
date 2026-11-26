@@ -15,5 +15,5 @@ export default defineConfig(({ command }) => ({
       },
     },
   },
-  build: { outDir: '../ui-dist', emptyOutDir: true },
+  build: { outDir: 'ui-dist', emptyOutDir: true },
 }));
