@@ -165,6 +165,7 @@ try {
         PDO::FETCH_ASSOC
     );
 
+
     /*
      * Final response.
      *
@@ -214,7 +215,14 @@ try {
 
         'rooms' => $rooms,
 
-        'devices' => $devices
+        'devices' => $devices,
+
+        /*
+         * Empty for now.
+         * Add relay data here when your relay table/API
+         * structure is finalized.
+         */
+        'relays' => []
     ]);
 
 } catch (Throwable $e) {

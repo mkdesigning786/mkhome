@@ -70,7 +70,7 @@ function expireStaleCommands(PDO $db, int $homeId): void
         "UPDATE device_commands c
          INNER JOIN devices d ON d.id = c.device_id
          INNER JOIN rooms r ON r.id = d.room_id
-         SET c.status = 'timeout',
+         SET c.status = 'expired',
              c.response_message = 'Device did not respond'
          WHERE r.home_id = :home_id
            AND c.status = 'pending'

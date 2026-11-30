@@ -39,41 +39,81 @@ try {
     expireStaleCommands($db, (int)$access['home_id']);
     $onlineWindow = (int)DEVICE_ONLINE_WINDOW_SECONDS;
 
-    $stmt = $db->prepare(
-        "SELECT
-            d.public_id,
-            d.name,
-            d.device_type,
-            d.status,
-            d.power_state,
-            d.last_response_message,
-            TIMESTAMPDIFF(SECOND, d.last_response_at, NOW()) AS last_response_age_seconds,
-            (d.last_seen_at IS NOT NULL
-                AND d.last_seen_at >= (NOW() - INTERVAL {$onlineWindow} SECOND)) AS is_online,
-            (SELECT COUNT(*)
-               FROM device_commands c
-              WHERE c.device_id = d.id
-                AND c.status = 'pending') AS pending_commands,
-            r.public_id AS room_public_id,
-            r.name AS room_name
-         FROM devices d
-         INNER JOIN rooms r ON r.id = d.room_id
-         WHERE r.home_id = :home_id
-         ORDER BY r.name ASC, d.name ASC"
-    );
+$stmt = $db->prepare(
+    "SELECT
+        d.public_id,
+        d.name,
+        d.device_type,
+        d.status,
+        d.power_state,
+        d.last_response_message,
 
-    $stmt->execute([':home_id' => (int)$access['home_id']]);
-    $devices = $stmt->fetchAll(PDO::FETCH_ASSOC);
+        d.last_seen_at,
 
-    foreach ($devices as &$device) {
-        $device['is_online'] = (int)$device['is_online'] === 1;
-        $device['pending_commands'] = (int)$device['pending_commands'];
-        $device['last_response_age_seconds'] =
-            $device['last_response_age_seconds'] === null
-                ? null
-                : (int)$device['last_response_age_seconds'];
-    }
-    unset($device);
+        TIMESTAMPDIFF(
+            SECOND,
+            d.last_seen_at,
+            NOW()
+        ) AS last_seen_age_seconds,
+
+        TIMESTAMPDIFF(
+            SECOND,
+            d.last_response_at,
+            NOW()
+        ) AS last_response_age_seconds,
+
+        (
+            d.last_seen_at IS NOT NULL
+            AND d.last_seen_at >=
+                (NOW() - INTERVAL {$onlineWindow} SECOND)
+        ) AS is_online,
+
+        (
+            SELECT COUNT(*)
+            FROM device_commands c
+            WHERE c.device_id = d.id
+              AND c.status = 'pending'
+        ) AS pending_commands,
+
+        r.public_id AS room_public_id,
+        r.name AS room_name
+
+    FROM devices d
+
+    INNER JOIN rooms r
+        ON r.id = d.room_id
+
+    WHERE r.home_id = :home_id
+
+    ORDER BY r.name ASC, d.name ASC"
+);
+
+$stmt->execute([
+    ':home_id' => (int)$access['home_id']
+]);
+
+$devices = $stmt->fetchAll(PDO::FETCH_ASSOC);
+
+foreach ($devices as &$device) {
+
+    $device['is_online'] =
+        (int)$device['is_online'] === 1;
+
+    $device['pending_commands'] =
+        (int)$device['pending_commands'];
+
+    $device['last_seen_age_seconds'] =
+        $device['last_seen_age_seconds'] === null
+            ? null
+            : (int)$device['last_seen_age_seconds'];
+
+    $device['last_response_age_seconds'] =
+        $device['last_response_age_seconds'] === null
+            ? null
+            : (int)$device['last_response_age_seconds'];
+}
+
+unset($device);
 
     jsonResponse([
         'success' => true,

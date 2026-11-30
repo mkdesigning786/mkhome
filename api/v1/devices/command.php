@@ -8,12 +8,13 @@ require_once __DIR__ . '/../../../app/Helpers/auth.php';
 require_once __DIR__ . '/../../../app/Helpers/devices.php';
 
 /*
- * POST /devices/command.php
- * { "home_public_id": "HOME-XXXX", "device_public_id": "DEVICE-XXXX", "command": "on" | "off" }
+ * MKHomeServes V3.1
+ * POST /api/v1/devices/command.php
  *
- * Queues a command. The physical device picks it up through poll.php and answers
- * through respond.php. Owner, admin and member can control; viewers cannot.
+ * Authenticated user command API.
+ * Channel is automatically resolved from device_channels.
  */
+
 $user = requireLogin();
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
@@ -26,11 +27,15 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
 
 $input = readJsonInput();
 
-$homePublicId = trim((string)($input['home_public_id'] ?? ''));
+$homePublicId   = trim((string)($input['home_public_id'] ?? ''));
 $devicePublicId = trim((string)($input['device_public_id'] ?? ''));
-$command = strtolower(trim((string)($input['command'] ?? '')));
+$command        = strtolower(trim((string)($input['command'] ?? '')));
 
-if ($homePublicId === '' || $devicePublicId === '' || $command === '') {
+if (
+    $homePublicId === '' ||
+    $devicePublicId === '' ||
+    $command === ''
+) {
     jsonResponse([
         'success' => false,
         'message' => 'Home, device and command are required'
@@ -41,7 +46,7 @@ if ($homePublicId === '' || $devicePublicId === '' || $command === '') {
 if (!in_array($command, ['on', 'off'], true)) {
     jsonResponse([
         'success' => false,
-        'message' => 'Command must be "on" or "off"'
+        'message' => 'Command must be on or off'
     ], 422);
     exit;
 }
@@ -50,7 +55,15 @@ $db = getDatabase();
 
 try {
 
-    $access = getHomeAccess($db, $homePublicId, (int)$user['id']);
+    // --------------------------------------------------
+    // 1. VERIFY HOME ACCESS
+    // --------------------------------------------------
+
+    $access = getHomeAccess(
+        $db,
+        $homePublicId,
+        (int)$user['id']
+    );
 
     if (!$access) {
         jsonResponse([
@@ -60,7 +73,9 @@ try {
         exit;
     }
 
-    $role = strtolower((string)$access['logged_in_role']);
+    $role = strtolower(
+        (string)$access['logged_in_role']
+    );
 
     if (!in_array($role, ['owner', 'admin', 'member'], true)) {
         jsonResponse([
@@ -72,11 +87,24 @@ try {
 
     $homeId = (int)$access['home_id'];
 
-    // The device must belong to this home.
+    // --------------------------------------------------
+    // 2. FIND DEVICE AND ITS CONFIGURED CHANNEL
+    // --------------------------------------------------
+
     $deviceStmt = $db->prepare(
-        "SELECT d.id
+        "SELECT
+            d.id AS device_id,
+            d.public_id AS device_public_id,
+            d.name AS device_name,
+            dc.channel_number,
+            dc.channel_name,
+            dc.channel_type,
+            dc.gpio_pin
          FROM devices d
-         INNER JOIN rooms r ON r.id = d.room_id
+         INNER JOIN rooms r
+            ON r.id = d.room_id
+         LEFT JOIN device_channels dc
+            ON dc.device_id = d.id
          WHERE d.public_id = :device_public_id
            AND r.home_id = :home_id
          LIMIT 1"
@@ -97,9 +125,37 @@ try {
         exit;
     }
 
+    // --------------------------------------------------
+    // 3. VALIDATE CHANNEL CONFIGURATION
+    // --------------------------------------------------
+
+    if (
+        $device['channel_number'] === null ||
+        (int)$device['channel_number'] <= 0
+    ) {
+        jsonResponse([
+            'success' => false,
+            'message' => 'Channel is not configured',
+            'device_public_id' => $devicePublicId
+        ], 422);
+        exit;
+    }
+
+    $deviceId = (int)$device['device_id'];
+
+    // IMPORTANT: Read the channel from database.
+    $channelNumber = (int)$device['channel_number'];
+
+    // --------------------------------------------------
+    // 4. EXPIRE OLD COMMANDS
+    // --------------------------------------------------
+
     expireStaleCommands($db, $homeId);
 
-    // One outstanding command per device keeps the state unambiguous.
+    // --------------------------------------------------
+    // 5. PREVENT DUPLICATE PENDING COMMANDS
+    // --------------------------------------------------
+
     $pendingStmt = $db->prepare(
         "SELECT id
          FROM device_commands
@@ -108,9 +164,11 @@ try {
          LIMIT 1"
     );
 
-    $pendingStmt->execute([':device_id' => (int)$device['id']]);
+    $pendingStmt->execute([
+        ':device_id' => $deviceId
+    ]);
 
-    if ($pendingStmt->fetch()) {
+    if ($pendingStmt->fetch(PDO::FETCH_ASSOC)) {
         jsonResponse([
             'success' => false,
             'message' => 'A command is already waiting for this device'
@@ -118,35 +176,93 @@ try {
         exit;
     }
 
-    $publicId = 'CMD-' . strtoupper(bin2hex(random_bytes(4)));
+    // --------------------------------------------------
+    // 6. GENERATE COMMAND UUID
+    // --------------------------------------------------
 
-    $insert = $db->prepare(
-        "INSERT INTO device_commands
-            (public_id, device_id, requested_by, command, status, created_at)
-         VALUES
-            (:public_id, :device_id, :requested_by, :command, 'pending', NOW())"
+    $commandUuid = sprintf(
+        '%04x%04x-%04x-%04x-%04x-%04x%04x%04x',
+        random_int(0, 0xffff),
+        random_int(0, 0xffff),
+        random_int(0, 0xffff),
+        random_int(0, 0x0fff) | 0x4000,
+        random_int(0, 0x3fff) | 0x8000,
+        random_int(0, 0xffff),
+        random_int(0, 0xffff),
+        random_int(0, 0xffff)
     );
 
+    $publicId = 'CMD-' . strtoupper(
+        bin2hex(random_bytes(4))
+    );
+
+    $newStatus = 'pending';
+
+    // --------------------------------------------------
+    // 7. INSERT COMMAND WITH CORRECT CHANNEL
+    // --------------------------------------------------
+
+    $insert = $db->prepare("
+        INSERT INTO device_commands (
+            public_id,
+            device_id,
+            channel_number,
+            action,
+            command,
+            status,
+            requested_by,
+            command_uuid,
+            created_at,
+            expires_at
+        ) VALUES (
+            :public_id,
+            :device_id,
+            :channel_number,
+            :action,
+            :command,
+            :status,
+            :requested_by,
+            :command_uuid,
+            NOW(),
+            DATE_ADD(NOW(), INTERVAL 5 MINUTE)
+        )
+    ");
+
     $insert->execute([
-        ':public_id' => $publicId,
-        ':device_id' => (int)$device['id'],
-        ':requested_by' => (int)$user['id'],
-        ':command' => $command
+        ':public_id'      => $publicId,
+        ':device_id'      => $deviceId,
+        ':channel_number' => $channelNumber,
+        ':action'         => $command,
+        ':command'        => $command,
+        ':status'         => $newStatus,
+        ':requested_by'   => (int)$user['id'],
+        ':command_uuid'   => $commandUuid
     ]);
+
+    // --------------------------------------------------
+    // 8. RESPONSE
+    // --------------------------------------------------
 
     jsonResponse([
         'success' => true,
-        'message' => 'Command sent to device',
+        'message' => 'Command queued successfully',
         'command' => [
             'public_id' => $publicId,
+            'device_public_id' => $devicePublicId,
+            'device_name' => $device['device_name'],
+            'channel_number' => $channelNumber,
+            'channel_name' => $device['channel_name'],
             'command' => $command,
-            'status' => 'pending'
+            'status' => $newStatus
         ]
     ], 201);
 
 } catch (Throwable $e) {
 
-    error_log('Device command API error: ' . $e->getMessage());
+    error_log(
+        'MKHomeServes command API error: ' .
+        $e->getMessage()
+    );
 
     jsonResponse([
         'success' => false,

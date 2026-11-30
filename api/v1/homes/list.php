@@ -17,8 +17,7 @@ try {
             h.public_id,
             h.name,
             h.address,
-            h.created_at,
-            hm.role
+            h.created_at
          FROM homes AS h
          INNER JOIN home_members AS hm
             ON hm.home_id = h.id

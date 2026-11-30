@@ -2,14 +2,16 @@
 declare(strict_types=1);
 
 /*
-| Copy this file to database.php and fill in your credentials.
-| database.php is git-ignored and must never be committed or exposed publicly.
+|--------------------------------------------------------------------------
+| MK Designing IoT - Database Configuration
+|--------------------------------------------------------------------------
+| Keep this file private. Do not expose database credentials publicly.
 */
 
 const DB_HOST = 'localhost';
-const DB_NAME = 'your_database_name';
-const DB_USER = 'your_database_user';
-const DB_PASS = 'your_database_password';
+const DB_NAME = 'mkdesig1_mk_iot';
+const DB_USER = 'mkdesig1_mk_iot';
+const DB_PASS = 'Mkdesigning.in';
 
 function getDatabase(): PDO
 {
