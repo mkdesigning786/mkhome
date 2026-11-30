@@ -12,12 +12,14 @@ import Loading from '../components/Loading';
 import ErrorMessage from '../components/ErrorMessage';
 import FormModal from '../components/FormModal';
 import ConfirmModal from '../components/ConfirmModal';
+import DeviceChannelDashboard from '../components/DeviceChannelDashboard';
 
 const TABS = [
   { key: 'overview', label: 'Overview', icon: 'bi-grid-1x2' },
   { key: 'users', label: 'Home Users', icon: 'bi-people' },
   { key: 'rooms', label: 'Rooms', icon: 'bi-door-open' },
   { key: 'devices', label: 'Devices', icon: 'bi-motherboard' },
+  { key: 'channels', label: 'Channels', icon: 'bi-diagram-3' },
 ];
 
 const toOptions = (list) => list.map((r) => ({ value: r, label: r }));
@@ -270,6 +272,16 @@ export default function HomeDetails() {
     </Section>
   );
 
+  const channelsTab = (
+    <Section title="Device Channels">
+      {devices.length === 0 ? (
+        <Empty icon="bi-diagram-3" text="No devices yet. Create devices first to manage their channels." />
+      ) : (
+        <DeviceChannelDashboard devices={devices} />
+      )}
+    </Section>
+  );
+
   // ---------- modal definitions ----------
   const homeFields = [
     { name: 'name', label: 'Home name', required: true },
@@ -392,6 +404,7 @@ export default function HomeDetails() {
       {tab === 'users' && usersTab}
       {tab === 'rooms' && roomsTab}
       {tab === 'devices' && devicesTab}
+      {tab === 'channels' && channelsTab}
 
       {renderModal()}
     </div>
