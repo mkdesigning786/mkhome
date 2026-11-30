@@ -54,7 +54,27 @@ try {
      * Generate a unique public ID.
      * Example: HOME-A1B2C3D4
      */
-    $publicId = 'HOME-' . strtoupper(bin2hex(random_bytes(4)));
+    $checkStmt = $db->prepare(
+        "SELECT 1 FROM homes WHERE public_id = :public_id LIMIT 1"
+    );
+
+    $publicId = '';
+
+    for ($attempt = 0; $attempt < 10; $attempt++) {
+        $candidate = 'HOME-' . strtoupper(bin2hex(random_bytes(4)));
+
+        $checkStmt->execute([':public_id' => $candidate]);
+
+        // Not used by any other home - keep it.
+        if (!$checkStmt->fetchColumn()) {
+            $publicId = $candidate;
+            break;
+        }
+    }
+
+    if ($publicId === '') {
+        throw new RuntimeException('Could not generate a unique home ID');
+    }
 
     /*
      * Create the home.
@@ -65,6 +85,7 @@ try {
     $stmt = $db->prepare(
         "INSERT INTO homes (
             public_id,
+            home_code,
             name,
             address,
             created_by,
@@ -72,6 +93,7 @@ try {
         )
         VALUES (
             :public_id,
+            :home_code,
             :name,
             :address,
             :created_by,
@@ -81,6 +103,7 @@ try {
 
     $stmt->execute([
         ':public_id' => $publicId,
+        ':home_code' => $publicId,
         ':name' => $name,
         ':address' => $address !== '' ? $address : null,
         ':created_by' => (int)$user['id']

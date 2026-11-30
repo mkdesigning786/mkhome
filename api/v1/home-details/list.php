@@ -122,7 +122,7 @@ try {
             r.name,
             r.created_at
          FROM rooms r
-         WHERE r.home_id = :home_id
+         WHERE r.home_id = :home_id and status = 'active'
          ORDER BY r.name ASC"
     );
 
