@@ -76,12 +76,16 @@ export default function HomeDetails() {
   const canUpdate = permissions?.can_update;
   const canDelete = permissions?.can_delete;
 
-  // Some PHP actions are stricter than the generic flags: editing the home and managing
-  // user access are owner-only. The role comes from the API, and PHP still enforces it.
+  // Role-based access control
   const isOwner = loggedInRole === 'owner';
-  const canSeeUserActions = isOwner || loggedInRole === 'admin';
+  const isAdmin = loggedInRole === 'admin';
+  const isViewer = loggedInRole === 'viewer';
+  const canManageHome = isOwner; // Only owner can manage home settings
+  const canManageUsers = isOwner || isAdmin; // Owner/Admin can manage users
+  const canSeeUserActions = canManageUsers;
+  const canManageRoomsAndDevices = canCreate && canUpdate; // Admin/Member can manage rooms and devices
   const canRemoveUser = (m) =>
-    canDelete && m.role !== 'owner' && (isOwner || (loggedInRole === 'admin' && ['member', 'viewer'].includes(m.role)));
+    canDelete && m.role !== 'owner' && (isOwner || (isAdmin && ['member', 'viewer'].includes(m.role)));
 
   // De-duplicates concurrent loads (e.g. React StrictMode double effects).
   const inflight = useRef(null);
@@ -195,7 +199,9 @@ export default function HomeDetails() {
 
   const usersTab = (
     <Section title="Home users" action={isOwner && canCreate && { label: 'Add user', onClick: () => setModal({ type: 'addUser' }) }}>
-      {members.length === 0 ? <Empty icon="bi-people" text="No users have access yet." /> : (
+      {members.length === 0 ? (
+        <Empty icon="bi-people" text="No users have access yet." />
+      ) : (
         <Table head={['Name', 'Email', 'Role', 'Status', canSeeUserActions ? '' : null]}>
           {members.map((m) => (
             <tr key={m.membership_id ?? m.email}>
@@ -213,19 +219,25 @@ export default function HomeDetails() {
           ))}
         </Table>
       )}
+      {isViewer && <p style={{ marginTop: '10px', fontSize: '12px', color: '#999' }}>📌 Viewer access: Read-only</p>}
     </Section>
   );
 
   const roomsTab = (
-    <Section title="Rooms" action={canCreate && { label: 'Add room', onClick: () => setModal({ type: 'addRoom' }) }}>
-      {rooms.length === 0 ? <Empty icon="bi-door-open" text="No rooms yet." /> : (
-        <Table head={['Room', 'Location / floor', 'Devices', canUpdate || canDelete ? '' : null]}>
+    <Section 
+      title="Rooms" 
+      action={canManageRoomsAndDevices && { label: 'Add room', onClick: () => setModal({ type: 'addRoom' }) }}
+    >
+      {rooms.length === 0 ? (
+        <Empty icon="bi-door-open" text="No rooms yet." />
+      ) : (
+        <Table head={['Room', 'Location / floor', 'Devices', canManageRoomsAndDevices ? '' : null]}>
           {rooms.map((r) => (
             <tr key={r.public_id ?? r.id}>
               <td data-label="Room">{r.name}</td>
               <td data-label="Location">{r.floor || r.location || '—'}</td>
               <td data-label="Devices">{roomDeviceCount(r)}</td>
-              {(canUpdate || canDelete) && (
+              {canManageRoomsAndDevices && (
                 <td className="mk-actions">
                   {canUpdate && <IconBtn icon="bi-pencil" label="Edit room" onClick={() => setModal({ type: 'editRoom', item: r })} />}
                   {canDelete && <IconBtn icon="bi-trash" danger label="Delete room" onClick={() => setModal({ type: 'deleteRoom', item: r })} />}
@@ -235,27 +247,29 @@ export default function HomeDetails() {
           ))}
         </Table>
       )}
+      {isViewer && <p style={{ marginTop: '10px', fontSize: '12px', color: '#999' }}>📌 Viewer access: Read-only</p>}
     </Section>
   );
 
   const devicesTab = (
     <Section
       title="Devices"
-      action={canCreate && {
+      action={canManageRoomsAndDevices && {
         label: 'Add device',
-        // Devices must belong to a room, so a room has to exist first.
         onClick: () => (rooms.length ? setModal({ type: 'addDevice' }) : toast.error('Create a room first, devices must belong to a room.')),
       }}
     >
-      {devices.length === 0 ? <Empty icon="bi-motherboard" text="No devices yet." /> : (
-        <Table head={['Device', 'Type', 'Room', 'Status', canUpdate || canDelete ? '' : null]}>
+      {devices.length === 0 ? (
+        <Empty icon="bi-motherboard" text="No devices yet." />
+      ) : (
+        <Table head={['Device', 'Type', 'Room', 'Status', canManageRoomsAndDevices ? '' : null]}>
           {devices.map((d) => (
             <tr key={d.public_id ?? d.id}>
               <td data-label="Device">{d.name}</td>
               <td data-label="Type">{String(d.device_type ?? '—').replace('_', ' ')}</td>
               <td data-label="Room">{d.room_name || roomName(d.room_public_id) || <span className="text-secondary">Unassigned</span>}</td>
               <td data-label="Status"><StatusBadge status={d.status} /></td>
-              {(canUpdate || canDelete) && (
+              {canManageRoomsAndDevices && (
                 <td className="mk-actions">
                   {canUpdate && <IconBtn icon="bi-key" label="Device key" onClick={() => setModal({ type: 'deviceKey', item: d })} />}
                   {canUpdate && <IconBtn icon="bi-door-open" label="Assign room" onClick={() => setModal({ type: 'assignRoom', item: d })} />}
@@ -267,6 +281,7 @@ export default function HomeDetails() {
           ))}
         </Table>
       )}
+      {isViewer && <p style={{ marginTop: '10px', fontSize: '12px', color: '#999' }}>📌 Viewer access: Read-only</p>}
     </Section>
   );
 
