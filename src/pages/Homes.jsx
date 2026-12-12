@@ -3,7 +3,10 @@ import { Link } from 'react-router-dom';
 import { createHome, deleteHome, updateHome } from '../api/homes';
 import { useHomeAccess } from '../context/HomeAccessContext';
 import { useToast } from '../context/ToastContext';
-import Loading from '../components/Loading';
+import EmptyState from '../components/EmptyState';
+import PageHeader from '../components/PageHeader';
+import { SkeletonGrid } from '../components/Skeleton';
+import { useLiveData } from '../context/LiveDataContext';
 import ErrorMessage from '../components/ErrorMessage';
 import FormModal from '../components/FormModal';
 import ConfirmModal from '../components/ConfirmModal';
@@ -15,7 +18,8 @@ const HOME_FIELDS = [
 
 export default function Homes() {
   const toast = useToast();
-  const { homes, loading, error, reloadHomes: load } = useHomeAccess();
+  const { homes, loading, error, reloadHomes: load, selectedHome, selectHome } = useHomeAccess();
+  const { snapshots } = useLiveData();
   const [modal, setModal] = useState(null); // { type: 'create' | 'edit' | 'delete', home? }
 
   // Home-level updates and deletion are owner-only in the API.
@@ -28,44 +32,41 @@ export default function Homes() {
     await load();
   };
 
-  if (loading) return <Loading label="Loading homes…" />;
+  if (loading) return <SkeletonGrid count={3} h={180} cols="col-md-6 col-xl-4" />;
 
   return (
     <div>
-      <div className="mk-page-head">
-        <div>
-          <h2>Homes</h2>
-          <p className="text-secondary mb-0">All homes you have access to.</p>
-        </div>
+      <PageHeader title="My Homes" subtitle="All homes you have access to.">
         <button className="btn btn-info" onClick={() => setModal({ type: 'create' })}>
           <i className="bi bi-plus-lg me-2" />
           Add home
         </button>
-      </div>
+      </PageHeader>
 
       <ErrorMessage message={error} onRetry={load} className="mb-3" />
 
       {homes.length === 0 && !error ? (
-        <div className="mk-empty">
-          <i className="bi bi-house-add" />
-          <p>No homes found. Create one to get started.</p>
+        <EmptyState icon="bi-house-add" title="No homes found" text="Create one to get started.">
           <button className="btn btn-info" onClick={() => setModal({ type: 'create' })}>
             <i className="bi bi-plus-lg me-2" />
             Add home
           </button>
-        </div>
+        </EmptyState>
       ) : (
         <div className="row g-3">
-          {homes.map((h) => (
+          {homes.map((h) => {
+            const sum = snapshots[h.public_id]?.data?.summary;
+            const isSelected = selectedHome?.public_id === h.public_id;
+            return (
             <div className="col-md-6 col-xl-4" key={h.public_id}>
-              <div className="mk-home-card flex-column align-items-stretch">
+              <div className={`mk-home-card flex-column align-items-stretch ${isSelected ? 'selected' : ''}`}>
                 <div className="d-flex align-items-center gap-3">
                   <div className="mk-home-icon"><i className="bi bi-house-heart" /></div>
                   <div className="min-w-0">
                     <h6 className="mb-1 text-truncate">{h.name}</h6>
                     <code>{h.public_id}</code>
                   </div>
-                  {h.role && <span className="mk-role ms-auto">{h.role}</span>}
+                  {isSelected ? <span className="mk-status info ms-auto">Active</span> : h.role ? <span className="mk-role ms-auto">{h.role}</span> : null}
                 </div>
                 {h.address && (
                   <p className="text-secondary small mb-0">
@@ -73,7 +74,14 @@ export default function Homes() {
                     {h.address}
                   </p>
                 )}
-                <div className="d-flex gap-2 mt-auto pt-2">
+                {sum && (
+                  <div className="mk-home-stats">
+                    <span><strong>{sum.totalDevices}</strong> devices</span>
+                    <span className="on"><strong>{sum.onlineDevices}</strong> online</span>
+                    <span className={sum.offlineDevices ? 'off' : ''}><strong>{sum.offlineDevices}</strong> offline</span>
+                  </div>
+                )}
+                <div className="d-flex flex-wrap gap-2 mt-auto pt-2">
                   <Link to={`/homes/${h.public_id}/control`} className="btn btn-sm btn-info flex-grow-1">
                     <i className="bi bi-lightning-charge me-1" />
                     Control
@@ -82,6 +90,11 @@ export default function Homes() {
                     <i className="bi bi-sliders me-1" />
                     Manage
                   </Link>
+                  {!isSelected && (
+                    <button className="btn btn-sm btn-outline-secondary" onClick={() => selectHome(h.public_id)} title="Use on the dashboard" aria-label="Set as active home">
+                      <i className="bi bi-pin-angle" />
+                    </button>
+                  )}
                   {canUpdate(h) && (
                     <button className="btn btn-sm btn-outline-secondary" onClick={() => setModal({ type: 'edit', home: h })} aria-label="Edit home">
                       <i className="bi bi-pencil" />
@@ -95,7 +108,8 @@ export default function Homes() {
                 </div>
               </div>
             </div>
-          ))}
+            );
+          })}
         </div>
       )}
 

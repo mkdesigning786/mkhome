@@ -3,12 +3,23 @@ import { listHomes } from '../api/homes';
 import { useAuth } from './AuthContext';
 
 const HomeAccessContext = createContext(null);
+const SELECTED_KEY = 'mk:selectedHome';
+
+// Browser storage can be unavailable (private mode); the selection then lives in memory only.
+const readSelected = () => {
+  try {
+    return window.localStorage.getItem(SELECTED_KEY) || '';
+  } catch {
+    return '';
+  }
+};
 
 export function HomeAccessProvider({ children }) {
   const { user, loading: authLoading } = useAuth();
   const [homes, setHomes] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [selectedId, setSelectedId] = useState(readSelected);
 
   const reloadHomes = useCallback(async () => {
     if (!user) {
@@ -37,9 +48,24 @@ export function HomeAccessProvider({ children }) {
     reloadHomes();
   }, [authLoading, reloadHomes]);
 
+  // The selected home is always one the user can access: fall back to the first home.
+  const selectedHome = useMemo(
+    () => homes.find((h) => h.public_id === selectedId) || homes[0] || null,
+    [homes, selectedId]
+  );
+
+  const selectHome = useCallback((publicId) => {
+    setSelectedId(publicId);
+    try {
+      window.localStorage.setItem(SELECTED_KEY, publicId);
+    } catch {
+      // ignore: selection still works for this session
+    }
+  }, []);
+
   const value = useMemo(
-    () => ({ homes, loading: authLoading || loading, error, reloadHomes }),
-    [homes, authLoading, loading, error, reloadHomes]
+    () => ({ homes, loading: authLoading || loading, error, reloadHomes, selectedHome, selectHome }),
+    [homes, authLoading, loading, error, reloadHomes, selectedHome, selectHome]
   );
 
   return <HomeAccessContext.Provider value={value}>{children}</HomeAccessContext.Provider>;

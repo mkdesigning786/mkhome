@@ -1,0 +1,3 @@
+[30-Nov-2026 10:11:43 UTC] PHP Notice:  Undefined variable: channelNumber in /home2/mkdesig1/public_html/iot/api/v1/home-details/create.php on line 204
+[30-Nov-2026 10:11:43 UTC] PHP Notice:  Undefined variable: channelNumber in /home2/mkdesig1/public_html/iot/api/v1/home-details/create.php on line 207
+[30-Nov-2026 10:11:43 UTC] Create home room device API error: SQLSTATE[23000]: Integrity constraint violation: 1048 Column 'channel_number' cannot be null

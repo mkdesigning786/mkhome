@@ -1,0 +1,8 @@
+[30-Nov-2026 14:48:30 UTC] Delete room API error: SQLSTATE[23000]: Integrity constraint violation: 1451 Cannot delete or update a parent row: a foreign key constraint fails (`mkdesig1_mk_iot`.`devices`, CONSTRAINT `fk_devices_room` FOREIGN KEY (`room_id`) REFERENCES `rooms` (`id`))
+[30-Nov-2026 14:50:55 UTC] PHP Recoverable fatal error:  Object of class PDOStatement could not be converted to string in /home2/mkdesig1/public_html/iot/api/v1/rooms/delete.php on line 90
+[30-Nov-2026 14:52:04 UTC] PHP Notice:  Undefined variable: roomcheck in /home2/mkdesig1/public_html/iot/api/v1/rooms/delete.php on line 97
+[30-Nov-2026 14:52:17 UTC] PHP Notice:  Undefined variable: roomcheck in /home2/mkdesig1/public_html/iot/api/v1/rooms/delete.php on line 97
+[30-Nov-2026 14:54:17 UTC] PHP Notice:  Undefined variable: roomcheck in /home2/mkdesig1/public_html/iot/api/v1/rooms/delete.php on line 97
+[30-Nov-2026 15:00:16 UTC] PHP Notice:  Undefined variable: roomcheck in /home2/mkdesig1/public_html/iot/api/v1/rooms/delete.php on line 97
+[30-Nov-2026 15:04:05 UTC] Delete room API error: SQLSTATE[23000]: Integrity constraint violation: 1451 Cannot delete or update a parent row: a foreign key constraint fails (`mkdesig1_mk_iot`.`devices`, CONSTRAINT `fk_devices_room` FOREIGN KEY (`room_id`) REFERENCES `rooms` (`id`))
+[30-Nov-2026 15:06:49 UTC] Delete room API error: SQLSTATE[23000]: Integrity constraint violation: 1451 Cannot delete or update a parent row: a foreign key constraint fails (`mkdesig1_mk_iot`.`devices`, CONSTRAINT `fk_devices_room` FOREIGN KEY (`room_id`) REFERENCES `rooms` (`id`))

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import ThemeToggle from '../components/ThemeToggle';
 import Logo from '../components/Logo';
 import ErrorMessage from '../components/ErrorMessage';
 
@@ -28,11 +29,25 @@ export default function Login() {
 
   return (
     <div className="mk-login-wrap">
+      <ThemeToggle className="mk-login-theme" />
+      <div className="mk-login-grid">
+        <aside className="mk-login-hero">
+          <Logo size={52} />
+          <div>
+            <h2>Smart Home <br />• Smart Life</h2>
+            <p>One secure control center for every home, room and device you manage.</p>
+          </div>
+          <ul className="mk-login-points">
+            <li><i className="bi bi-lightning-charge" /> Real-time device control</li>
+            <li><i className="bi bi-shield-check" /> Role-based access for every home</li>
+            <li><i className="bi bi-activity" /> Live diagnostics and activity</li>
+          </ul>
+        </aside>
       <form className="mk-login-card" onSubmit={handleSubmit}>
-        <div className="text-center mb-4">
-          <Logo size={56} />
-          <h1 className="mk-login-title">Welcome back</h1>
-          <p className="text-secondary mb-0">Sign in to manage your smart homes</p>
+        <div className="mb-4">
+          <div className="mk-login-mobile-logo mb-4"><Logo size={48} /></div>
+          <h1 className="mk-login-title">Welcome Back</h1>
+          <p className="text-secondary mb-0">Your Smart Home is just a tap away.</p>
         </div>
 
         <ErrorMessage message={error} className="mb-3" />
@@ -75,8 +90,9 @@ export default function Login() {
           {busy && <span className="spinner-border spinner-border-sm me-2" />}
           Sign in
         </button>
-        <p className="text-center text-secondary small mt-4 mb-0">© MK Designing · iot.mkdesigning.in</p>
+        <p className="text-center mk-powered mt-4 mb-0">MKHomeServes · Powered by MK Designing</p>
       </form>
+      </div>
     </div>
   );
 }

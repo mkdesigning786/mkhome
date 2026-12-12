@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { getHomeDetails } from '../api/homeDetails';
 import { deleteHome, updateHome } from '../api/homes';
 import { createHomeUser, deleteHomeUser, updateHomeUser } from '../api/homeUsers';
@@ -8,7 +8,11 @@ import { assignDeviceRoom, createDevice, deleteDevice, updateDevice } from '../a
 import { generateDeviceKey } from '../api/deviceControl';
 import { useToast } from '../context/ToastContext';
 import Modal from '../components/Modal';
-import Loading from '../components/Loading';
+import EmptyState from '../components/EmptyState';
+import PageHeader from '../components/PageHeader';
+import { SkeletonGrid } from '../components/Skeleton';
+import StatCard from '../components/StatCard';
+import StatusBadge from '../components/StatusBadge';
 import ErrorMessage from '../components/ErrorMessage';
 import FormModal from '../components/FormModal';
 import ConfirmModal from '../components/ConfirmModal';
@@ -37,20 +41,8 @@ const same = (a, b) => a != null && b != null && String(a) === String(b);
 // Empty form strings become null so the API can clear a value.
 const nullIfEmpty = (v) => (v === '' || v === undefined ? null : v);
 
-function StatusBadge({ status }) {
-  const s = String(status ?? 'unknown').toLowerCase();
-  const on = ['online', 'active', 'on', '1', 'true'].includes(s);
-  const off = ['offline', 'inactive', 'off', '0', 'false', 'disabled'].includes(s);
-  return <span className={`mk-status ${on ? 'on' : off ? 'off' : ''}`}>{status ?? 'unknown'}</span>;
-}
-
 function Empty({ icon, text }) {
-  return (
-    <div className="mk-empty">
-      <i className={`bi ${icon}`} />
-      <p>{text}</p>
-    </div>
-  );
+  return <EmptyState compact icon={icon} text={text} />;
 }
 
 export default function HomeDetails() {
@@ -68,7 +60,11 @@ export default function HomeDetails() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
-  const [tab, setTab] = useState('overview');
+  // ?tab=rooms|devices|users deep-links from the sidebar.
+  const [searchParams, setSearchParams] = useSearchParams();
+  const queryTab = searchParams.get('tab');
+  const tab = TABS.some((t) => t.key === queryTab) ? queryTab : 'overview';
+  const setTab = (key) => setSearchParams(key === 'overview' ? {} : { tab: key }, { replace: true });
   const [modal, setModal] = useState(null); // { type, item }
 
   // Permission flags come straight from the API; PHP still enforces them.
@@ -139,7 +135,7 @@ export default function HomeDetails() {
   // rooms.id / devices.room_id are the internal numeric IDs returned by the list API.
   const roomDeviceCount = (r) => r.device_count ?? devices.filter((d) => same(d.room_id, r.id)).length;
 
-  if (loading) return <Loading label="Loading home…" />;
+  if (loading) return <SkeletonGrid count={4} h={112} />;
   if (error && !home) {
     return (
       <div>
@@ -153,12 +149,12 @@ export default function HomeDetails() {
   const overview = (
     <div className="row g-3">
       {[
-        ['bi-people', members.length, 'Users'],
-        ['bi-door-open', rooms.length, 'Rooms'],
-        ['bi-motherboard', devices.length, 'Devices'],
-      ].map(([icon, n, label]) => (
+        ['bi-people', members.length, 'Users', 'purple'],
+        ['bi-door-open', rooms.length, 'Rooms', 'blue'],
+        ['bi-motherboard', devices.length, 'Devices', ''],
+      ].map(([icon, n, label, tone]) => (
         <div className="col-6 col-lg-3" key={label}>
-          <div className="mk-stat"><i className={`bi ${icon}`} /><div><strong>{n}</strong><span>{label}</span></div></div>
+          <StatCard icon={icon} value={n} label={label} tone={tone} />
         </div>
       ))}
       <div className="col-12">
@@ -219,7 +215,7 @@ export default function HomeDetails() {
           ))}
         </Table>
       )}
-      {isViewer && <p style={{ marginTop: '10px', fontSize: '12px', color: '#999' }}>📌 Viewer access: Read-only</p>}
+      {isViewer && <p className="mk-viewer-note"><i className="bi bi-eye" /> Viewer access: read-only</p>}
     </Section>
   );
 
@@ -247,7 +243,7 @@ export default function HomeDetails() {
           ))}
         </Table>
       )}
-      {isViewer && <p style={{ marginTop: '10px', fontSize: '12px', color: '#999' }}>📌 Viewer access: Read-only</p>}
+      {isViewer && <p className="mk-viewer-note"><i className="bi bi-eye" /> Viewer access: read-only</p>}
     </Section>
   );
 
@@ -281,7 +277,7 @@ export default function HomeDetails() {
           ))}
         </Table>
       )}
-      {isViewer && <p style={{ marginTop: '10px', fontSize: '12px', color: '#999' }}>📌 Viewer access: Read-only</p>}
+      {isViewer && <p className="mk-viewer-note"><i className="bi bi-eye" /> Viewer access: read-only</p>}
     </Section>
   );
 
@@ -374,29 +370,30 @@ export default function HomeDetails() {
 
   return (
     <div>
-      <div className="mk-page-head">
-        <div>
-          <Link to="/homes" className="mk-back"><i className="bi bi-arrow-left" /> Homes</Link>
-          <h2 className="mb-1">{home?.name || homePublicId}</h2>
-          <code>{home?.public_id || homePublicId}</code>
-          {loggedInRole && <span className="mk-role ms-2">{loggedInRole}</span>}
-        </div>
-        <div className="d-flex gap-2">
-          <Link to={`/homes/${homePublicId}/control`} className="btn btn-info">
-            <i className="bi bi-lightning-charge me-2" />Device control
-          </Link>
-          <button className="btn btn-outline-info" onClick={() => loadHomeDetails({ silent: true })}>
-            <i className="bi bi-arrow-clockwise me-2" />Refresh
-          </button>
-        </div>
-      </div>
+      <PageHeader
+        title={home?.name || homePublicId}
+        back={{ to: '/homes', label: 'My Homes' }}
+        meta={
+          <div className="mt-1">
+            <code>{home?.public_id || homePublicId}</code>
+            {loggedInRole && <span className="mk-role ms-2">{loggedInRole}</span>}
+          </div>
+        }
+      >
+        <Link to={`/homes/${homePublicId}/control`} className="btn btn-info">
+          <i className="bi bi-lightning-charge me-2" />Remote control
+        </Link>
+        <button className="btn btn-outline-info" onClick={() => loadHomeDetails({ silent: true })}>
+          <i className="bi bi-arrow-clockwise me-2" />Refresh
+        </button>
+      </PageHeader>
 
       <ErrorMessage message={error} onRetry={() => loadHomeDetails({ silent: true })} className="mb-3" />
 
-      <ul className="mk-tabs">
+      <ul className="mk-tabs" role="tablist">
         {TABS.map((t) => (
           <li key={t.key}>
-            <button type="button" className={tab === t.key ? 'active' : ''} onClick={() => setTab(t.key)}>
+            <button type="button" role="tab" aria-selected={tab === t.key} className={tab === t.key ? 'active' : ''} onClick={() => setTab(t.key)}>
               <i className={`bi ${t.icon}`} /> <span>{t.label}</span>
             </button>
           </li>

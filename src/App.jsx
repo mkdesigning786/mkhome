@@ -8,6 +8,9 @@ import Dashboard from './pages/Dashboard';
 import Homes from './pages/Homes';
 import HomeDetails from './pages/HomeDetails';
 import DeviceControl from './pages/DeviceControl';
+import Diagnostics from './pages/Diagnostics';
+import Notifications from './pages/Notifications';
+import Profile from './pages/Profile';
 
 // Blocks private routes until the session check finishes; redirects guests to /login.
 function ProtectedRoute() {
@@ -41,6 +44,9 @@ export default function App() {
             <Route path="/homes" element={<Homes />} />
             <Route path="/homes/:homePublicId" element={<HomeDetails />} />
             <Route path="/homes/:homePublicId/control" element={<DeviceControl />} />
+            <Route path="/diagnostics" element={<Diagnostics />} />
+            <Route path="/notifications" element={<Notifications />} />
+            <Route path="/profile" element={<Profile />} />
           </Route>
         </Route>
 
