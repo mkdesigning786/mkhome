@@ -13,6 +13,7 @@ import './styles/homes.css';
 import './styles/home-details.css';
 import './styles/device-control.css';
 import './styles/dashboard.css';
+import './styles/depth.css';
 
 ReactDOM.createRoot(document.getElementById('root')).render(
   <React.StrictMode>
